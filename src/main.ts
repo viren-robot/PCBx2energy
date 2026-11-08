@@ -1131,7 +1131,7 @@ let exported = false;
 function openExport() { if (!board) { setStatus('Create a board first.', 'err'); $('prompt').focus(); return; } $<HTMLDialogElement>('export').showModal(); }
 function greet() {
   if ($('chat').children.length) return;
-  say(`Hi! I’m your PCB copilot. <b>Tell me what you want to build</b> and I’ll design it, wire it up and check it for you.<br><span class="muted">Try “ESP32 board with USB-C power and a reset button”, or pick an example in the middle of the screen.</span>`);
+  say(`Hi! I’m Claude, your PCB design assistant. <b>Tell me what you want to build</b> and I’ll design it, wire it up and check it for you.<br><span class="muted">Try “ESP32 board with USB-C power and a reset button”, or pick an example in the middle of the screen.</span>`);
 }
 function renderCoach() {
   const el = $('coach');
@@ -1139,7 +1139,7 @@ function renderCoach() {
   const checked = built && vstate.hasRun && !vstate.stale && vstate.drc.length === DRC_RUNS && vstate.drc.every((r) => r.errors === 0);
   type Step = { id: string; label: string; hint: string; done: boolean; optional?: boolean; go: () => void };
   const steps: Step[] = [
-    { id: 'describe', label: 'Describe your board', hint: 'Type it in the Copilot box', done: built, go: () => $('prompt').focus() },
+    { id: 'describe', label: 'Describe your board', hint: 'Type it in the Claude chat box', done: built, go: () => $('prompt').focus() },
     { id: 'check', label: 'AI builds & checks it', hint: checked ? 'Self-review ×3 and design check ×5 passed' : 'Waiting for checks', done: checked, go: () => { if (board) void reverify(); } },
     { id: '3d', label: 'Look at it in 3D', hint: 'Spin it, hover the parts', done: visited.has('v3d'), go: () => activateTab('v3d') },
     { id: 'sim', label: 'Test power & heat', hint: 'See what gets hot or burns out', done: visited.has('sim'), go: () => activateTab('sim') },
