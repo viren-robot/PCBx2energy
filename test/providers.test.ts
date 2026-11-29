@@ -18,8 +18,8 @@ describe('providers', () => {
     expect(detectProvider('hello')).toBeNull();
   });
   it('picks the best model and builds URLs', () => {
-    expect(pickModel(PROVIDERS.openai, ['gpt-4o', 'gpt-4.1', 'text-embedding-3-large', 'gpt-image-1'])).toBe('gpt-4.1');
-    expect(pickModel(PROVIDERS.gemini, ['gemini-2.5-flash', 'gemini-2.5-pro', 'gemini-embedding-001'])).toBe('gemini-2.5-pro');
+    expect(pickModel(PROVIDERS.openai, ['gpt-4o', 'gpt-4.1', 'gpt-5.6-terra', 'gpt-5.6-terra-pro', 'gpt-5.6-mini', 'text-embedding-3-large', 'gpt-image-1'])).toBe('gpt-5.6-terra');
+    expect(pickModel(PROVIDERS.gemini, ['gemini-2.5-flash', 'gemini-2.5-pro', 'gemini-3.1-pro-preview', 'gemini-embedding-001'])).toBe('gemini-2.5-pro');
     expect(pickModel(PROVIDERS.meta, ['Llama-3.3-70B-Instruct', 'Llama-4-Maverick-17B-128E-Instruct-FP8'])).toMatch(/Maverick/);
     expect(endpointURL(PROVIDERS.nvidia, '/models', true)).toBe('/api/llm?t=nvidia&p=%2Fmodels');
     expect(endpointURL(PROVIDERS.openai, '/chat/completions', false)).toBe('https://api.openai.com/v1/chat/completions');
@@ -40,8 +40,8 @@ describe('verifyKey', () => {
   }) as unknown as typeof fetch;
 
   it('accepts a working OpenAI key and picks a model', async () => {
-    const f = route({ '/models': () => json({ data: [{ id: 'gpt-4o' }, { id: 'gpt-4.1' }] }), '/chat/completions': () => json({ choices: [{ message: { content: 'OK' } }] }) });
-    expect(await verifyKey('openai', 'sk-proj-xxxxxxxxxxxxxxxxxxxx', '', { fetch: f })).toEqual({ ok: true, model: 'gpt-4.1' });
+    const f = route({ '/models': () => json({ data: [{ id: 'gpt-4o' }, { id: 'gpt-5.6-terra' }] }), '/chat/completions': () => json({ choices: [{ message: { content: 'OK' } }] }) });
+    expect(await verifyKey('openai', 'sk-proj-xxxxxxxxxxxxxxxxxxxx', '', { fetch: f })).toEqual({ ok: true, model: 'gpt-5.6-terra' });
   });
   it('rejects an invalid key (401 on the model list)', async () => {
     const f = route({ '/models': () => json({ error: { message: 'bad key' } }, 401) });

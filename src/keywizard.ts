@@ -1,6 +1,6 @@
 // The 5-step "Add an AI key" wizard: 1 key, 2 brand, 3 model, 4 name, 5 verify.
 import { MODELS, verifyKey } from './ai';
-import { PROVIDERS, PROVIDER_IDS, detectProvider, listModels, maskKey, type ProviderId } from './providers';
+import { PROVIDERS, PROVIDER_IDS, detectProvider, isChatModel, listModels, maskKey, type ProviderId } from './providers';
 import { newId, type StoredKey } from './keys';
 
 const STEPS = ['Key', 'Brand', 'Model', 'Name', 'Verify'];
@@ -104,7 +104,7 @@ export function openKeyWizard(existingNames: string[]): Promise<StoredKey | null
       if (!p.chooseModel || (modelsFor === `${provider}|${key}` && modelsState !== 'idle')) return;
       modelsFor = `${provider}|${key}`; modelsState = 'loading'; models = [];
       render();
-      try { models = await listModels(p, key); modelsState = models.length ? 'ok' : 'failed'; } catch { modelsState = 'failed'; }
+      try { models = (await listModels(p, key)).filter(isChatModel); modelsState = models.length ? 'ok' : 'failed'; } catch { modelsState = 'failed'; }
       if (step === 3) render();
     };
 

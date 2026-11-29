@@ -36,10 +36,11 @@ export const PROVIDERS: Record<ProviderId, ProviderInfo> = {
     keyUrl: 'https://openrouter.ai/keys', keyHint: 'sk-or-v1-…', baseURL: 'https://openrouter.ai/api/v1',
     proxy: false, chooseModel: true, jsonMode: true, tokenParam: 'max_tokens', detect: /^sk-or-/,
     defaults: [
-      { id: 'anthropic/claude-sonnet-4.5', label: 'Claude Sonnet' },
-      { id: 'openai/gpt-4.1', label: 'GPT-4.1' },
-      { id: 'google/gemini-2.5-pro', label: 'Gemini 2.5 Pro' },
-      { id: 'meta-llama/llama-3.3-70b-instruct', label: 'Llama 3.3 70B' },
+      { id: 'anthropic/claude-sonnet-5.5', label: 'Claude Sonnet 5.5' },
+      { id: 'anthropic/claude-opus-5.5', label: 'Claude Opus 5.5' },
+      { id: 'openai/gpt-5.6-terra', label: 'GPT-5.6 Terra' },
+      { id: 'google/gemini-3.8-flash', label: 'Gemini 3.8 Flash' },
+      { id: 'deepseek/deepseek-v4-pro', label: 'DeepSeek V4 Pro' },
     ],
     prefer: [],
   },
@@ -47,18 +48,19 @@ export const PROVIDERS: Record<ProviderId, ProviderInfo> = {
     id: 'openai', label: 'OpenAI (GPT)', blurb: 'GPT models from OpenAI.',
     keyUrl: 'https://platform.openai.com/api-keys', keyHint: 'sk-proj-…', baseURL: 'https://api.openai.com/v1',
     proxy: false, chooseModel: false, jsonMode: true, tokenParam: 'max_completion_tokens', detect: /^sk-(proj-|svcacct-|admin-)?[A-Za-z0-9_-]{20,}/,
-    defaults: [{ id: 'gpt-4.1', label: 'GPT-4.1' }],
-    prefer: [/^gpt-5(\.\d+)?$/, /^gpt-4\.1$/, /^gpt-4o$/, /^gpt-5/, /^gpt-4/],
+    defaults: [{ id: 'gpt-5.6-terra', label: 'GPT-5.6 Terra' }],
+    prefer: [/^gpt-(?!.*(mini|nano|pro|chat|audio|search|codex|image|tts|realtime|instruct|preview|\d{4}-\d\d-\d\d))\d/, /^gpt-\d/],
   },
   nvidia: {
     id: 'nvidia', label: 'NVIDIA (NIM)', blurb: 'Hosted open models on build.nvidia.com.',
     keyUrl: 'https://build.nvidia.com/settings/api-keys', keyHint: 'nvapi-…', baseURL: 'https://integrate.api.nvidia.com/v1',
     proxy: true, chooseModel: true, jsonMode: false, tokenParam: 'max_tokens', detect: /^nvapi-/,
     defaults: [
-      { id: 'meta/llama-3.3-70b-instruct', label: 'Llama 3.3 70B Instruct' },
-      { id: 'nvidia/llama-3.1-nemotron-70b-instruct', label: 'Nemotron 70B Instruct' },
-      { id: 'deepseek-ai/deepseek-v3.1', label: 'DeepSeek V3.1' },
-      { id: 'qwen/qwen3-235b-a22b', label: 'Qwen3 235B' },
+      { id: 'nvidia/nemotron-3-ultra-550b-a55b', label: 'Nemotron 3 Ultra' },
+      { id: 'moonshotai/kimi-k3.1-pro', label: 'Kimi K3.1 Pro' },
+      { id: 'mistralai/mistral-large-4-1t-a52b', label: 'Mistral Large 4' },
+      { id: 'z-ai/glm-5.3-flash', label: 'GLM 5.3 Flash' },
+      { id: 'nvidia/nemotron-3.5-lightning-30b-a3b', label: 'Nemotron 3.5 Lightning' },
     ],
     prefer: [],
   },
@@ -73,8 +75,8 @@ export const PROVIDERS: Record<ProviderId, ProviderInfo> = {
     id: 'gemini', label: 'Google Gemini', blurb: 'Gemini models from Google AI Studio.',
     keyUrl: 'https://aistudio.google.com/apikey', keyHint: 'AIza…', baseURL: 'https://generativelanguage.googleapis.com/v1beta/openai',
     proxy: false, chooseModel: false, jsonMode: true, tokenParam: 'max_tokens', detect: /^AIza/,
-    defaults: [{ id: 'gemini-2.5-pro', label: 'Gemini 2.5 Pro' }],
-    prefer: [/^gemini-3(\.\d+)?-pro$/, /^gemini-2\.5-pro$/, /^gemini-\d+(\.\d+)?-pro$/, /^gemini-.*pro/, /^gemini-.*flash$/],
+    defaults: [{ id: 'gemini-3.8-flash', label: 'Gemini 3.8 Flash' }],
+    prefer: [/^gemini-(?!.*(preview|exp|latest|image|tts|live|thinking|lite|flash))[\d.]+-pro$/, /^gemini-[\d.]+-pro/, /^gemini-[\d.]+-flash$/],
   },
 };
 
@@ -160,14 +162,24 @@ export async function listModels(p: ProviderInfo, key: string, o: LlmCallOpts = 
   } catch { return []; }
 }
 
-const NOT_CHAT = /embed|image|tts|audio|vision|realtime|transcribe|moderation|whisper|rerank|guard|safety|dall-e|veo|imagen|aqa|search|robotics|live|computer-use|codex|deep-research/i;
+const NOT_CHAT = /embed|image|tts|audio|vision|realtime|transcribe|moderation|whisper|rerank|guard|safety|dall-e|veo|imagen|aqa|search|robotics|live|computer-use|codex|deep-research|clip|detector|calibration|retriev|translate|pii|starcoder|cosmos|gliner|reward|vlm|omni/i;
 
-/** Pick the app's best-guess chat model from a provider's live model list. */
+/** False for embedding / image / audio / safety models that cannot design a board. */
+export const isChatModel = (id: string) => !NOT_CHAT.test(id) && !id.includes(':batch');
+
+const nums = (id: string) => (id.match(/\d+/g) ?? []).map(Number);
+function newer(a: string, b: string): number {
+  const x = nums(a), y = nums(b);
+  for (let i = 0; i < Math.max(x.length, y.length); i++) { const d = (x[i] ?? -1) - (y[i] ?? -1); if (d) return d; }
+  return a < b ? -1 : a > b ? 1 : 0;
+}
+
+/** Pick the app's best-guess chat model from a provider's live model list (newest version of the preferred family). */
 export function pickModel(p: ProviderInfo, ids: string[]): string {
-  const usable = ids.filter((id) => !NOT_CHAT.test(id));
+  const usable = ids.filter(isChatModel);
   for (const re of p.prefer) {
     const hits = usable.filter((id) => re.test(id));
-    if (hits.length) return hits.sort().slice(-1)[0];
+    if (hits.length) return hits.sort(newer).slice(-1)[0];
   }
   const d = p.defaults[0]?.id ?? '';
   return ids.length && !ids.includes(d) ? usable[0] ?? d : d;
