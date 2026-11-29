@@ -2,6 +2,7 @@
 // Runs in the browser with the user's own API key (stored only in localStorage).
 import Anthropic from '@anthropic-ai/sdk';
 import { footprintCatalog } from './footprints';
+import { PROVIDERS, LlmHttpError, errorInfo, listModels, llmFetch, pickModel, type ProviderId } from './providers';
 import type { Design } from './types';
 
 export const MODELS = [
@@ -158,6 +159,8 @@ ${footprintCatalog()}`;
 export interface AiOptions {
   apiKey: string;
   model: string;
+  /** Which brand the key belongs to (default: anthropic). */
+  provider?: ProviderId;
   prompt: string;
   current?: Design | null;
   onProgress?: (msg: string) => void;
@@ -166,13 +169,14 @@ export interface AiOptions {
   fetch?: typeof fetch;
 }
 
-interface CallOpts { apiKey: string; model: string; system: string; userText: string; onProgress?: (msg: string) => void; signal?: AbortSignal; fetch?: typeof fetch; label: string }
+interface CallOpts { apiKey: string; model: string; provider?: ProviderId; system: string; userText: string; onProgress?: (msg: string) => void; signal?: AbortSignal; fetch?: typeof fetch; label: string }
 
 const FIRST_BYTE_MS = 90_000;
 const STALL_MS = 60_000;
 const TOTAL_MS = 8 * 60_000;
 
 async function requestDesign(o: CallOpts): Promise<Design> {
+  if (o.provider && o.provider !== 'anthropic') return requestCompatDesign(o as CallOpts & { provider: ProviderId });
   const client = new Anthropic({ apiKey: o.apiKey, dangerouslyAllowBrowser: true, maxRetries: 2, ...(o.fetch ? { fetch: o.fetch } : {}) });
   const useFallbacks = o.model !== 'claude-haiku-5-5';
   const params = {
@@ -264,6 +268,7 @@ export async function generateDesign(o: AiOptions): Promise<Design> {
 export interface ReviewOptions {
   apiKey: string;
   model: string;
+  provider?: ProviderId;
   design: Design;
   issues: string[];
   pass: number;
@@ -273,7 +278,7 @@ export interface ReviewOptions {
   fetch?: typeof fetch;
 }
 
-/** One self-review pass: Claude re-checks its own circuit against the automated findings and returns a corrected design. */
+/** One self-review pass: the AI re-checks its own circuit against the automated findings and returns a corrected design. */
 export async function reviewDesign(o: ReviewOptions): Promise<Design> {
   const userText = `REVIEW PASS ${o.pass} OF ${o.total}.
 Current design (JSON):
@@ -283,7 +288,7 @@ Automated electrical checks found ${o.issues.length ? 'these problems:\n- ' + o.
 
 Re-check your work like a careful reviewer: verify every IC pin number against its datasheet and the footprint pin list, power/ground on every IC, decoupling, pull-ups/pull-downs, LED resistors, USB-C CC resistors, reset/boot circuitry, polarity of diodes/LEDs/electrolytics, duplicated or missing nets, and that labels match what the pins really do.
 Fix every real error. Keep references, values and labels that are already correct unchanged. Return the FULL corrected design (add a short note to "notes" for each fix you made, prefixed with "Review ${o.pass}:").`;
-  return requestDesign({ apiKey: o.apiKey, model: o.model, system: systemPrompt(), userText, onProgress: o.onProgress, signal: o.signal, fetch: o.fetch, label: `AI review ${o.pass}/${o.total}` });
+  return requestDesign({ apiKey: o.apiKey, model: o.model, provider: o.provider, system: systemPrompt(), userText, onProgress: o.onProgress, signal: o.signal, fetch: o.fetch, label: `AI review ${o.pass}/${o.total}` });
 }
 
 function friendlyError(e: unknown): Error {
@@ -315,4 +320,168 @@ export async function validateApiKey(apiKey: string, model: string, opts: { fetc
     if (e instanceof Anthropic.APIConnectionError) return { ok: false, error: 'Could not reach api.anthropic.com. Check your network connection.' };
     return { ok: false, error: `Could not verify the key: ${(e as Error).message}` };
   } finally { clearTimeout(t); }
+}
+
+// ---------------- other brands (OpenAI-compatible chat completions) ----------------
+
+/** Time limits shared by every request: nothing for a while, a stalled stream, or the whole thing taking too long. */
+function createGuard(user?: AbortSignal) {
+  const ctl = new AbortController();
+  const onUser = () => ctl.abort();
+  if (user?.aborted) ctl.abort(); else user?.addEventListener('abort', onUser, { once: true });
+  let why = '';
+  let idle: ReturnType<typeof setTimeout> | undefined;
+  const arm = (ms: number, reason: string) => { clearTimeout(idle); idle = setTimeout(() => { why = reason; ctl.abort(); }, ms); };
+  const total = setTimeout(() => { why = `The design took longer than ${TOTAL_MS / 60000} minutes`; ctl.abort(); }, TOTAL_MS);
+  return {
+    signal: ctl.signal,
+    arm,
+    timedOut: () => why,
+    dispose: () => { clearTimeout(idle); clearTimeout(total); user?.removeEventListener('abort', onUser); },
+  };
+}
+
+const SCHEMA_SUFFIX = `\n\nOUTPUT FORMAT: reply with ONE JSON object and nothing else (no markdown fences, no commentary). It must follow this JSON Schema exactly; include every required key (use empty arrays/strings when there is nothing to say):\n${JSON.stringify(DESIGN_SCHEMA)}`;
+
+/** Pull the JSON object out of a model reply (fences, <think> blocks, chatter around it). */
+export function extractJson(text: string): unknown {
+  let t = text.replace(/<think>[\s\S]*?<\/think>/gi, '').trim();
+  const fence = t.match(/```(?:json)?\s*([\s\S]*?)```/i);
+  if (fence) t = fence[1].trim();
+  try { return JSON.parse(t); } catch { /* fall through */ }
+  const a = t.indexOf('{'), b = t.lastIndexOf('}');
+  if (a >= 0 && b > a) { try { return JSON.parse(t.slice(a, b + 1)); } catch { /* fall through */ } }
+  throw new Error('The AI did not return valid JSON. Please try again (a stronger model works better).');
+}
+
+function httpMessage(label: string, status: number, msg: string, code: string): string {
+  if (status === 401 || status === 403) return `${label} rejected the key (${status}). Check it under ⚙ AI keys.`;
+  if (status === 402 || code === 'insufficient_quota') return `${label} says the account has no credit left (${status}). Add credit and try again.`;
+  if (status === 404) return `${label} could not find that model (404). Pick another model under ⚙ AI keys.`;
+  if (status === 429) return `${label} rate-limited the request (429). Wait a moment and retry.`;
+  return `${label} error ${status}: ${msg}`;
+}
+
+async function requestCompatDesign(o: CallOpts & { provider: ProviderId }): Promise<Design> {
+  const p = PROVIDERS[o.provider];
+  const guard = createGuard(o.signal);
+  guard.arm(FIRST_BYTE_MS, `${p.label} did not start replying within ${FIRST_BYTE_MS / 1000} seconds`);
+  o.onProgress?.(`${o.label}: sending request to ${p.label}…`);
+  const tokens = [32000, 16000, 8000, 4096];
+  let ti = 0, json = p.jsonMode, text = '', finish = '';
+  try {
+    for (let attempt = 0; attempt < 8; attempt++) {
+      const res = await llmFetch(p, o.apiKey, '/chat/completions', {
+        method: 'POST', signal: guard.signal, fetch: o.fetch,
+        body: {
+          model: o.model, stream: true,
+          messages: [{ role: 'system', content: o.system + SCHEMA_SUFFIX }, { role: 'user', content: o.userText }],
+          [p.tokenParam]: tokens[ti],
+          ...(json ? { response_format: { type: 'json_object' } } : {}),
+        },
+      });
+      if (!res.ok) {
+        const e = await errorInfo(res);
+        if (res.status >= 400 && res.status < 500 && json && /response_format|json_object|json mode/i.test(e.message)) { json = false; continue; }
+        if (res.status >= 400 && res.status < 500 && ti < tokens.length - 1 && /max(_completion)?_tokens|context length|too large|exceeds|output tokens/i.test(e.message)) { ti++; continue; }
+        throw new LlmHttpError(res.status, httpMessage(p.label, res.status, e.message, e.code), e.code);
+      }
+      text = ''; finish = '';
+      const ctype = res.headers.get('content-type') ?? '';
+      if (!res.body || ctype.includes('application/json')) {
+        const j = await res.json();
+        if (j.error) throw new Error(`${p.label}: ${j.error.message ?? 'error'}`);
+        text = String(j.choices?.[0]?.message?.content ?? '');
+        finish = String(j.choices?.[0]?.finish_reason ?? '');
+      } else {
+        const reader = res.body.getReader();
+        const dec = new TextDecoder();
+        let buf = '';
+        for (;;) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          buf += dec.decode(value, { stream: true });
+          let nl: number;
+          while ((nl = buf.indexOf('\n')) >= 0) {
+            const line = buf.slice(0, nl).trim();
+            buf = buf.slice(nl + 1);
+            if (!line.startsWith('data:')) continue;
+            const d = line.slice(5).trim();
+            if (!d || d === '[DONE]') continue;
+            let j: { choices?: { delta?: { content?: unknown }; finish_reason?: string }[]; error?: { message?: string } };
+            try { j = JSON.parse(d); } catch { continue; }
+            if (j.error) throw new Error(`${p.label}: ${j.error.message ?? 'error'}`);
+            const c = j.choices?.[0];
+            if (typeof c?.delta?.content === 'string' && c.delta.content) {
+              text += c.delta.content;
+              guard.arm(STALL_MS, `${p.label} stopped responding for ${STALL_MS / 1000} seconds`);
+              o.onProgress?.(`${o.label}: ${p.label} is working… ${text.length.toLocaleString()} chars`);
+            } else guard.arm(STALL_MS, `${p.label} stopped responding for ${STALL_MS / 1000} seconds`);
+            if (c?.finish_reason) finish = c.finish_reason;
+          }
+        }
+      }
+      break;
+    }
+  } catch (e) {
+    const why = guard.timedOut();
+    if (why) throw new Error(`Timed out: ${why}. Check your internet connection and key, pick a faster model under ⚙ AI keys, or try a simpler description, then press Create again.`);
+    if ((e as Error).name === 'AbortError') throw new Error('Cancelled.');
+    throw e;
+  } finally { guard.dispose(); }
+  if (finish === 'length') throw new Error('The design was too large for one response. Try a simpler board, or pick a model with a longer output limit.');
+  if (!text.trim()) throw new Error(`${p.label} returned an empty reply. Try again or pick another model.`);
+  const raw = extractJson(text) as Design;
+  if (!raw || typeof raw !== 'object') throw new Error('The AI returned an incomplete design.');
+  return normalizeDesign(raw);
+}
+
+// ---------------- key verification (step 5 of the key wizard) ----------------
+
+export interface VerifyResult { ok: boolean; model: string; error?: string }
+export interface VerifyOpts { fetch?: typeof fetch; signal?: AbortSignal; onStep?: (msg: string) => void; viaProxy?: boolean }
+
+/** Check that a key works and that the chosen (or auto-picked) model answers. Never throws. */
+export async function verifyKey(provider: ProviderId, key: string, model: string, opts: VerifyOpts = {}): Promise<VerifyResult> {
+  const p = PROVIDERS[provider];
+  const fail = (error: string, m = model): VerifyResult => ({ ok: false, model: m, error });
+  try {
+    if (provider === 'anthropic') {
+      const m = model || MODELS[0].id;
+      opts.onStep?.('Asking Anthropic about this key…');
+      const r = await validateApiKey(key, m, { fetch: opts.fetch });
+      return r.ok ? { ok: true, model: m } : fail(r.error, m);
+    }
+    const common = { fetch: opts.fetch, signal: opts.signal, viaProxy: opts.viaProxy };
+    opts.onStep?.(`Reaching ${p.label}…`);
+    if (provider === 'openrouter') {
+      const r = await llmFetch(p, key, '/auth/key', common);
+      if (r.status === 401 || r.status === 403) return fail('OpenRouter rejected this key (401). Check that you copied the whole key.');
+    }
+    let ids: string[] = [];
+    try { ids = await listModels(p, key, common); } catch (e) {
+      if (e instanceof LlmHttpError) return fail(`${p.label} rejected this key (${e.status}). Check that you copied the whole key.`);
+      throw e;
+    }
+    let chosen = model;
+    if (chosen) {
+      if (ids.length && !ids.includes(chosen)) return fail(`${p.label} does not list the model “${chosen}”. Go back and pick another model.`, chosen);
+    } else chosen = pickModel(p, ids);
+    opts.onStep?.(`Testing ${chosen}…`);
+    const tryChat = async (extra: Record<string, unknown>) => llmFetch(p, key, '/chat/completions', {
+      ...common, method: 'POST', body: { model: chosen, messages: [{ role: 'user', content: 'Reply with the single word OK.' }], ...extra },
+    });
+    let res = await tryChat({ [p.tokenParam]: 32 });
+    if (res.status === 400) {
+      const e = await errorInfo(res.clone());
+      if (/max(_completion)?_tokens|unsupported parameter/i.test(e.message)) res = await tryChat({});
+    }
+    if (res.ok) return { ok: true, model: chosen };
+    const e = await errorInfo(res);
+    if (res.status === 429 && e.code !== 'insufficient_quota' && !/quota|credit|billing/i.test(e.message)) return { ok: true, model: chosen }; // rate-limited = key accepted
+    return fail(httpMessage(p.label, res.status, e.message, e.code), chosen);
+  } catch (e) {
+    if ((e as Error).name === 'AbortError') return fail('Cancelled.');
+    return fail((e as Error).message);
+  }
 }

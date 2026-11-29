@@ -1,7 +1,10 @@
 import type { Session } from '@supabase/supabase-js';
 import * as THREE from 'three';
 import './style.css';
-import { generateDesign, MODELS, validateApiKey } from './ai';
+import { generateDesign, MODELS } from './ai';
+import { PROVIDERS, maskKey, type ProviderId } from './providers';
+import { loadActiveId, loadKeys, saveKeys, type StoredKey } from './keys';
+import { openKeyWizard } from './keywizard';
 import { adminLogin, deleteCloudDesign, displayName, isAdminSession, listCloudDesigns, saveCloudDesign, sendMagicLink, signOut, supabase } from './cloud';
 import { runDrc, runLvs, type DrcIssue } from './drc';
 import { bomLines, buildFabPackage, FABS, type OutFile } from './export';
@@ -33,8 +36,18 @@ let session: Session | null = null;
 let cloudId: string | undefined;
 let fab: FabId = (localStorage.getItem(LS.fab) as FabId) || 'jlcpcb';
 let settings: Settings = { ...DEFAULT_SETTINGS, ...JSON.parse(localStorage.getItem(LS.settings) || '{}') };
-let apiKey = localStorage.getItem(LS.key) || '';
-let model = localStorage.getItem(LS.model) || MODELS[0].id;
+let keys: StoredKey[] = loadKeys();
+let activeKeyId = loadActiveId(keys);
+let apiKey = '';
+let model: string = MODELS[0].id;
+let provider: ProviderId = 'anthropic';
+function applyActiveKey() {
+  const a = keys.find((k) => k.id === activeKeyId) ?? null;
+  apiKey = a?.key ?? '';
+  model = a?.model || MODELS[0].id;
+  provider = a?.provider ?? 'anthropic';
+}
+applyActiveKey();
 let busy = false;
 let abort: AbortController | null = null;
 let view3dDirty = true;
@@ -128,8 +141,12 @@ function setBusy(on: boolean) {
 }
 function updateAiMode() {
   const el = $('ai-mode');
-  if (apiKey) { el.textContent = `● ${MODELS.find((m) => m.id === model)?.label.split(' (')[0] ?? model}`; el.className = 'pill ok'; }
-  else { el.textContent = 'Demo mode · add Claude key'; el.className = 'pill'; }
+  const act = keys.find((k) => k.id === activeKeyId);
+  if (apiKey && act) {
+    const m = provider === 'anthropic' ? MODELS.find((x) => x.id === model)?.label.split(' (')[0] ?? model : model.split('/').pop() ?? model;
+    el.textContent = `● ${act.name} · ${m}`; el.title = `${PROVIDERS[provider].label} - ${model}`; el.className = 'pill ok';
+  }
+  else { el.textContent = 'Demo mode · add AI key'; el.className = 'pill'; }
   $('demo-banner').classList.toggle('hidden', !!apiKey);
 }
 
@@ -254,12 +271,12 @@ async function generate() {
   try {
     let d: Design;
     if (apiKey) {
-      d = await generateDesign({ apiKey, model, prompt, current: refine ? design : null, signal: abort.signal, onProgress: (m) => setStatus(m, 'busy') });
+      d = await generateDesign({ apiKey, model, provider, prompt, current: refine ? design : null, signal: abort.signal, onProgress: (m) => setStatus(m, 'busy') });
     } else {
-      if (refine) say('Demo mode can’t edit an existing design, so I’ll build a new one. Add your Claude API key (⚙) to edit boards by chatting.', 'ai', 'err');
+      if (refine) say('Demo mode can’t edit an existing design, so I’ll build a new one. Add an AI key (⚙) to edit boards by chatting.', 'ai', 'err');
       const r = offlineDesign(prompt);
       d = r.design;
-      say(`Demo mode: I matched your request to my <b>${esc(r.matched)}</b> template. (With a Claude key I can design anything.)`, 'sys');
+      say(`Demo mode: I matched your request to my <b>${esc(r.matched)}</b> template. (With an AI key I can design anything.)`, 'sys');
     }
     if (!refine) { cloudId = undefined; for (const c of d.components) { c.x = null; c.y = null; } }
     // appearance: what the user typed wins over what the AI inferred
@@ -270,7 +287,7 @@ async function generate() {
     // --- 3 self-review passes ---
     vstate.running = 'review'; renderVerify();
     const rv = await selfReview(d, {
-      apiKey: apiKey || undefined, model, signal: abort.signal,
+      apiKey: apiKey || undefined, model, provider, signal: abort.signal,
       onProgress: (m) => setStatus(m, 'busy'),
       onPass: (p) => {
         vstate.reviews.push(p); renderVerify(); setProgress(p.pass / REVIEW_PASSES / 2);
@@ -879,37 +896,36 @@ $<HTMLInputElement>('json-file').addEventListener('change', async (e) => {
   activateTab('json');
 });
 
-// settings dialog
+// settings dialog: saved AI keys + the 5-step "Add a key" wizard
 const dlg = $<HTMLDialogElement>('settings');
-const modelSel = $<HTMLSelectElement>('s-model');
-modelSel.innerHTML = MODELS.map((m) => `<option value="${m.id}">${m.label}</option>`).join('');
-$('btn-settings').onclick = () => { $('s-msg').textContent = ''; $<HTMLInputElement>('s-key').value = apiKey; modelSel.value = model; dlg.showModal(); };
+function renderKeyList() {
+  const el = $('key-list');
+  if (!keys.length) { el.innerHTML = '<div class="key-empty">No key yet. The app is in demo mode with example circuits.<br>Add a key to design any board with AI.</div>'; return; }
+  el.innerHTML = keys.map((k) => `<div class="key-row ${k.id === activeKeyId ? 'active' : ''}">
+    <div><div class="kn">${esc(k.name)} ${k.id === activeKeyId ? '<span class="pill ok">active</span>' : ''}</div><div class="km">${esc(PROVIDERS[k.provider].label)} · ${esc(k.model)} · ${esc(maskKey(k.key))}</div></div>
+    <div class="ka">${k.id === activeKeyId ? '' : `<button type="button" data-use="${k.id}">Use</button>`}<button type="button" class="ghost" data-del="${k.id}" title="Remove this key">Remove</button></div></div>`).join('');
+  el.querySelectorAll<HTMLButtonElement>('[data-use]').forEach((b) => (b.onclick = () => { activeKeyId = b.dataset.use!; saveKeys(keys, activeKeyId); applyActiveKey(); updateAiMode(); renderKeyList(); }));
+  el.querySelectorAll<HTMLButtonElement>('[data-del]').forEach((b) => (b.onclick = () => {
+    const k = keys.find((x) => x.id === b.dataset.del);
+    if (!k || !confirm(`Remove “${k.name}” from this browser?`)) return;
+    keys = keys.filter((x) => x.id !== k.id);
+    if (activeKeyId === k.id) activeKeyId = keys[0]?.id ?? '';
+    saveKeys(keys, activeKeyId); applyActiveKey(); updateAiMode(); renderKeyList();
+  }));
+}
+async function addKey() {
+  const k = await openKeyWizard(keys.map((x) => x.name));
+  if (!k) return;
+  keys.push(k);
+  activeKeyId = k.id;
+  saveKeys(keys, activeKeyId); applyActiveKey(); updateAiMode(); renderKeyList();
+  say(`🔑 <b>${esc(k.name)}</b> (${esc(PROVIDERS[k.provider].label)}, ${esc(k.model)}) is verified and active.`, 'sys');
+  if (!dlg.open) dlg.showModal();
+}
+$('btn-settings').onclick = () => { renderKeyList(); dlg.showModal(); };
 $('ai-mode').onclick = () => $('btn-settings').click();
-$('s-save').addEventListener('click', async (ev) => {
-  ev.preventDefault();
-  const key = $<HTMLInputElement>('s-key').value.trim();
-  const msg = $('s-msg');
-  if (!key) { dlg.close('save'); return; } // empty = demo mode
-  const btn = $<HTMLButtonElement>('s-save');
-  btn.disabled = true; btn.textContent = 'Checking key…';
-  msg.className = 'amsg'; msg.textContent = '';
-  const r = await validateApiKey(key, modelSel.value);
-  btn.disabled = false; btn.textContent = 'Save';
-  if (r.ok) dlg.close('save');
-  else { msg.className = 'amsg err'; msg.textContent = r.error; }
-});
-dlg.addEventListener('close', () => {
-  if (dlg.returnValue === 'save') {
-    apiKey = $<HTMLInputElement>('s-key').value.trim();
-    model = modelSel.value;
-    if (apiKey) localStorage.setItem(LS.key, apiKey); else localStorage.removeItem(LS.key);
-    localStorage.setItem(LS.model, model);
-  } else if (dlg.returnValue === 'clear') {
-    apiKey = '';
-    localStorage.removeItem(LS.key);
-  }
-  updateAiMode();
-});
+$('s-close').onclick = () => dlg.close();
+$('key-add').onclick = () => void addKey();
 
 // ================= Simulation tab =================
 let simSources: SimSource[] = [];

@@ -15,7 +15,7 @@ export interface VerifyReport { reviews: ReviewPass[]; drc: DrcRun[]; ok: boolea
 
 const count = (d: Design) => runErc(d).filter((i) => i.severity === 'error').length;
 
-export interface ReviewCtx { apiKey?: string; model: string; onProgress?: (m: string) => void; signal?: AbortSignal; fetch?: typeof fetch; onPass?: (p: ReviewPass) => void }
+export interface ReviewCtx { apiKey?: string; model: string; provider?: import('./providers').ProviderId; onProgress?: (m: string) => void; signal?: AbortSignal; fetch?: typeof fetch; onPass?: (p: ReviewPass) => void }
 
 /** 3 passes. With an API key Claude re-checks its own circuit each time; a pass is rejected if it makes the ERC worse. */
 export async function selfReview(design: Design, ctx: ReviewCtx): Promise<{ design: Design; passes: ReviewPass[] }> {
@@ -27,7 +27,7 @@ export async function selfReview(design: Design, ctx: ReviewCtx): Promise<{ desi
     const rec: ReviewPass = { pass, source: ctx.apiKey ? 'ai' : 'rules', errorsBefore, warningsBefore: issues.length - errorsBefore, errorsAfter: errorsBefore, fixes: [] };
     if (ctx.apiKey) {
       try {
-        const next = await reviewDesign({ apiKey: ctx.apiKey, model: ctx.model, design: cur, issues: issues.map((i) => `${i.severity.toUpperCase()}: ${i.msg}`), pass, total: REVIEW_PASSES, onProgress: ctx.onProgress, signal: ctx.signal, fetch: ctx.fetch });
+        const next = await reviewDesign({ apiKey: ctx.apiKey, model: ctx.model, provider: ctx.provider, design: cur, issues: issues.map((i) => `${i.severity.toUpperCase()}: ${i.msg}`), pass, total: REVIEW_PASSES, onProgress: ctx.onProgress, signal: ctx.signal, fetch: ctx.fetch });
         const nd = normalizeDesign(next);
         const after = count(nd);
         if (after <= errorsBefore && nd.components.length >= cur.components.length * 0.6) {

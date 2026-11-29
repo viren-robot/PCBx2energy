@@ -51,11 +51,11 @@
     <div class="brand"><span class="logo-mark"></span><span class="brand-name">PCBx2energy</span></div>
     <input id="proj-name" class="proj-name" value="Untitled board" spellcheck="false" aria-label="Board name" title="Rename your board" />
     <span class="grow"></span>
-    <span id="ai-mode" class="pill" title="Click to add or change your Claude API key"></span>
+    <span id="ai-mode" class="pill" title="Click to add or change your AI key (Claude, OpenAI, Gemini, Meta, NVIDIA, OpenRouter)"></span>
     <button id="btn-mode" class="ghost sm" title="Beginner mode hides advanced controls. Switch to Pro for full control.">Beginner</button>
     <button id="btn-help" class="icon" title="Help &amp; glossary">?</button>
     <button id="btn-theme" class="icon" title="Switch dark / light mode"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="8.5"/><path d="M12 3.5a8.5 8.5 0 010 17z" fill="currentColor"/></svg></button>
-    <button id="btn-settings" class="icon" title="Settings (Claude API key, model)">⚙</button>
+    <button id="btn-settings" class="icon" title="AI keys">⚙</button>
     <span class="user-chip"><span id="user-name" class="muted"></span><span id="admin-badge" class="badge hidden">admin</span><button id="btn-logout" class="ghost sm">Sign out</button></span>
     <button id="btn-export" class="primary">Export &amp; order</button>
   </header>
@@ -70,7 +70,7 @@
       </div>
       <div id="chat" class="chat"></div>
       <div id="demo-banner" class="banner hidden">
-        <b>Demo mode.</b> Add your Claude API key to unlock the full AI (any circuit, edits, self-review).
+        <b>Demo mode.</b> Add an AI key (Claude, OpenAI, Gemini, Meta, NVIDIA or OpenRouter) to unlock the full AI (any circuit, edits, self-review).
         <button class="link-btn" id="banner-key">Add key</button>
       </div>
       <div id="chat-suggest" class="suggest"></div>
@@ -364,24 +364,14 @@
   </dialog>
 
   <dialog id="settings" class="modal">
-    <form method="dialog" class="settings">
-      <div class="modal-head"><h3>Settings</h3></div>
-      <label>Claude API key
-        <input type="password" id="s-key" placeholder="sk-ant-…" autocomplete="off" />
-      </label>
-      <p class="muted small">Get a key at console.anthropic.com. It is stored only in this browser and sent only to Anthropic. Without a key the app runs in demo mode with built-in example circuits.</p>
-      <label>AI model
-        <select id="s-model"></select>
-      </label>
-      <div id="s-msg" class="amsg" role="alert"></div>
-      <div class="row">
-        <button value="clear" class="ghost" id="s-clear">Forget key</button>
-        <span class="grow"></span>
-        <button value="cancel" class="ghost">Cancel</button>
-        <button value="save" class="primary" id="s-save">Save</button>
-      </div>
-    </form>
+    <div class="keys-modal">
+      <div class="modal-head"><h3>AI keys</h3><button type="button" class="ghost" id="s-close" aria-label="Close">✕</button></div>
+      <p class="muted small" style="margin:6px 20px 0">Use your own key from Claude, OpenAI, Gemini, Meta, NVIDIA or OpenRouter. Keys stay in this browser. Without a key the app runs in demo mode with built-in example circuits.</p>
+      <div id="key-list" class="key-list"></div>
+      <div class="row" style="margin:0 20px 18px"><button type="button" class="primary" id="key-add">+ Add a key</button></div>
+    </div>
   </dialog>
+  <dialog id="keywiz" class="modal wide"></dialog>
 
   <script type="module" src="/src/main.ts"></script>
 </body>
