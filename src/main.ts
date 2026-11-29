@@ -5,7 +5,7 @@ import { generateDesign, MODELS } from './ai';
 import { PROVIDERS, maskKey, type ProviderId } from './providers';
 import { loadActiveId, loadKeys, saveKeys, type StoredKey } from './keys';
 import { openKeyWizard } from './keywizard';
-import { deleteCloudDesign, displayName, isAdminSession, listCloudDesigns, saveCloudDesign, sendMagicLink, signOut, supabase } from './cloud';
+import { adminLinkLogin, deleteCloudDesign, displayName, isAdminSession, listCloudDesigns, saveCloudDesign, sendMagicLink, signOut, supabase } from './cloud';
 import { runDrc, runLvs, type DrcIssue } from './drc';
 import { bomLines, buildFabPackage, FABS, type OutFile } from './export';
 import { FOOTPRINT_IDS, approxFootprints, customFootprintIds, getFootprint, registerCustomFootprints, resolvePin } from './footprints';
@@ -180,7 +180,15 @@ function applySession(s: Session | null) {
   if (s) refreshCloud().catch(() => undefined);
 }
 supabase.auth.onAuthStateChange((_ev, s) => applySession(s));
-void supabase.auth.getSession().then(({ data }) => applySession(data.session));
+// private admin link: https://site/#admin=<secret>  (the secret is removed from the address bar right away)
+const adminHash = /[#&]admin=([A-Za-z0-9_-]{16,128})/.exec(location.hash);
+if (adminHash) {
+  history.replaceState(null, '', location.pathname + location.search);
+  authMsg('Signing in as admin…');
+  void adminLinkLogin(adminHash[1]).catch((e) => authMsg((e as Error).message, 'err'));
+} else {
+  void supabase.auth.getSession().then(({ data }) => applySession(data.session));
+}
 
 // ---------------- style (colours / finish) ----------------
 function setSelectOrCustom(sel: HTMLSelectElement, hex: string) {

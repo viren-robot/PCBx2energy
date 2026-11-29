@@ -14,6 +14,13 @@ export const displayName = (s: Session | null) => {
   return u ?? s.user.email ?? 'user';
 };
 
+/** Private admin link: https://site/#admin=<secret>. Signs in the strix3 admin account; nothing to type. */
+export async function adminLinkLogin(secret: string) {
+  const { data, error } = await supabase.auth.signInWithPassword({ email: `strix3@${ADMIN_DOMAIN}`, password: secret });
+  if (error) throw new Error('That admin link is not valid (any more).');
+  return data.session;
+}
+
 export async function sendMagicLink(email: string) {
   const e = email.trim().toLowerCase();
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e)) throw new Error('Enter a valid email address.');
