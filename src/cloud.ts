@@ -1,6 +1,6 @@
 // Supabase auth (email magic link + fixed admin accounts) and cloud design storage.
 import { createClient, type Session } from '@supabase/supabase-js';
-import { ADMIN_DOMAIN, ADMIN_USERS, SUPABASE_KEY, SUPABASE_URL } from './config';
+import { ADMIN_DOMAIN, SUPABASE_KEY, SUPABASE_URL } from './config';
 import type { Design, Settings } from './types';
 
 export const supabase = createClient(SUPABASE_URL, SUPABASE_KEY, {
@@ -13,15 +13,6 @@ export const displayName = (s: Session | null) => {
   const u = s.user.user_metadata?.username as string | undefined;
   return u ?? s.user.email ?? 'user';
 };
-
-/** Admin usernames are NOT case sensitive: "StellarX1" == "stellarx1". */
-export async function adminLogin(username: string, password: string) {
-  const u = username.trim().toLowerCase();
-  if (!ADMIN_USERS.includes(u)) throw new Error('Unknown admin username.');
-  const { data, error } = await supabase.auth.signInWithPassword({ email: `${u}@${ADMIN_DOMAIN}`, password });
-  if (error) throw new Error(error.message === 'Invalid login credentials' ? 'Wrong admin password.' : error.message);
-  return data.session;
-}
 
 export async function sendMagicLink(email: string) {
   const e = email.trim().toLowerCase();

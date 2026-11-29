@@ -21,25 +21,12 @@
       <div class="auth-logo"><span class="logo-mark"></span>PCBx2energy</div>
       <h1>Design circuit boards by describing them</h1>
       <p>Type what you want. The AI designs, wires, checks and prepares it for manufacturing.</p>
-      <div class="seg-tabs">
-        <button class="active" data-atab="email">Email me a link</button>
-        <button data-atab="admin">Admin</button>
-      </div>
       <form id="form-email" class="auth-form">
         <label>Your email <span class="muted">(Gmail works)</span>
           <input type="email" id="a-email" placeholder="you@gmail.com" autocomplete="email" required />
         </label>
         <button class="primary lg" type="submit" id="a-send">Send me a sign-in link</button>
         <div class="muted small">No password needed — click the link in your email and you’re in.</div>
-      </form>
-      <form id="form-admin" class="auth-form hidden">
-        <label>Admin username <span class="muted">(not case sensitive)</span>
-          <input type="text" id="a-user" placeholder="username" autocomplete="username" autocapitalize="off" spellcheck="false" required />
-        </label>
-        <label>Password
-          <input type="password" id="a-pass" autocomplete="current-password" required />
-        </label>
-        <button class="primary lg" type="submit" id="a-login">Sign in</button>
       </form>
       <div id="a-msg" class="amsg"></div>
       <div class="auth-foot"><button class="ghost sm" id="a-theme" type="button">◐ Light / dark</button></div>

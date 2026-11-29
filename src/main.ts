@@ -5,7 +5,7 @@ import { generateDesign, MODELS } from './ai';
 import { PROVIDERS, maskKey, type ProviderId } from './providers';
 import { loadActiveId, loadKeys, saveKeys, type StoredKey } from './keys';
 import { openKeyWizard } from './keywizard';
-import { adminLogin, deleteCloudDesign, displayName, isAdminSession, listCloudDesigns, saveCloudDesign, sendMagicLink, signOut, supabase } from './cloud';
+import { deleteCloudDesign, displayName, isAdminSession, listCloudDesigns, saveCloudDesign, sendMagicLink, signOut, supabase } from './cloud';
 import { runDrc, runLvs, type DrcIssue } from './drc';
 import { bomLines, buildFabPackage, FABS, type OutFile } from './export';
 import { FOOTPRINT_IDS, approxFootprints, customFootprintIds, getFootprint, registerCustomFootprints, resolvePin } from './footprints';
@@ -152,12 +152,6 @@ function updateAiMode() {
 
 // ---------------- auth ----------------
 const authMsg = (t: string, kind: 'err' | 'ok' | '' = '') => { const el = $('a-msg'); el.textContent = t; el.className = `amsg ${kind}`; };
-document.querySelectorAll<HTMLButtonElement>('[data-atab]').forEach((b) => (b.onclick = () => {
-  document.querySelectorAll<HTMLButtonElement>('[data-atab]').forEach((x) => x.classList.toggle('active', x === b));
-  $('form-email').classList.toggle('hidden', b.dataset.atab !== 'email');
-  $('form-admin').classList.toggle('hidden', b.dataset.atab !== 'admin');
-  authMsg('');
-}));
 $<HTMLFormElement>('form-email').addEventListener('submit', async (e) => {
   e.preventDefault();
   const btn = $<HTMLButtonElement>('a-send');
@@ -171,17 +165,6 @@ $<HTMLFormElement>('form-email').addEventListener('submit', async (e) => {
     authMsg((err as Error).message, 'err');
     btn.disabled = false;
   }
-});
-$<HTMLFormElement>('form-admin').addEventListener('submit', async (e) => {
-  e.preventDefault();
-  const btn = $<HTMLButtonElement>('a-login');
-  btn.disabled = true;
-  authMsg('Signing in…');
-  try {
-    await adminLogin($<HTMLInputElement>('a-user').value, $<HTMLInputElement>('a-pass').value);
-    authMsg('');
-  } catch (err) { authMsg((err as Error).message, 'err'); }
-  btn.disabled = false;
 });
 $('btn-logout').onclick = async () => { await signOut(); };
 
