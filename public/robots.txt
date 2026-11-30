@@ -1,0 +1,5 @@
+User-agent: *
+Allow: /
+Disallow: /api/
+
+Sitemap: https://pcbx2energy-bluelinestudio.vercel.app/sitemap.xml
