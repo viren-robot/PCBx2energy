@@ -2,4 +2,4 @@ User-agent: *
 Allow: /
 Disallow: /api/
 
-Sitemap: https://pcbx2energy-bluelinestudio.vercel.app/sitemap.xml
+Sitemap: https://pcbx2energy.vercel.app/sitemap.xml
