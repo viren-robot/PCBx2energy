@@ -107,3 +107,7 @@ When no footprint fits a part, the AI writes one itself (`customFootprints` in t
 ⚙ → **AI keys** → **Add a key** opens a 5-step wizard: 1 paste the key, 2 choose the brand (Claude, OpenRouter, OpenAI, NVIDIA, Meta Llama API, Google Gemini), 3 choose the model (required for NVIDIA and OpenRouter; the others pick their best model automatically, with an Advanced override), 4 name the key, 5 verify (a real tiny test message) before it is saved. Several keys can be saved and switched in the same dialog; they live only in this browser.
 
 Claude uses the Anthropic SDK; the other brands use their OpenAI-compatible chat API with JSON output. NVIDIA does not allow browser calls (CORS), so requests for it are relayed through `api/llm.ts` (a stateless Vercel function that forwards the Authorization header once and stores nothing); NVIDIA therefore works on the Vercel site but not on GitHub Pages. Non-Claude models follow the circuit schema less reliably than Claude, so expect more review-pass fixes.
+
+## MCP server
+
+`/api/mcp` is a stateless MCP server (Streamable HTTP) so other AI apps can use the PCB engine: `get_design_format`, `search_footprints`, `get_footprint`, `check_design`, `build_pcb`, `simulate_power`, `export_fab_package`. Add it with `claude mcp add --transport http pcbx2energy https://pcbx2energy.vercel.app/api/mcp`. The tool logic is in `src/mcp.ts`; Vercel runs the pre-bundled `api/mcp.mjs`, so after changing `src/` or `server/` run `npm run build:mcp` and commit the result.
