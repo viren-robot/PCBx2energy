@@ -12,7 +12,7 @@ export const MODELS = [
   { id: 'claude-haiku-5-5', label: 'Claude Haiku 5.5 (cheapest)' },
 ];
 
-const DESIGN_SCHEMA = {
+export const DESIGN_SCHEMA = {
   type: 'object',
   additionalProperties: false,
   required: ['name', 'description', 'board', 'components', 'nets', 'notes', 'labels', 'style', 'customFootprints'],
@@ -132,7 +132,7 @@ const DESIGN_SCHEMA = {
   },
 } as const;
 
-function systemPrompt(): string {
+export function systemPrompt(): string {
   return `You are an expert electronics engineer who designs small 2-layer PCBs that are fabricated and assembled by JLCPCB, PCBWay or OSH Park.
 Convert the user's request into a complete, electrically correct circuit using ONLY the footprints listed below. An automatic placer, 2-layer autorouter (with a GND pour on the bottom layer) and Gerber exporter run on your output.
 

@@ -916,6 +916,10 @@ async function addKey() {
 $('btn-settings').onclick = () => { renderKeyList(); dlg.showModal(); };
 $('ai-mode').onclick = () => $('btn-settings').click();
 $('s-close').onclick = () => dlg.close();
+const mcpUrl = `${location.origin}/api/mcp`;
+$<HTMLInputElement>('mcp-url').value = mcpUrl;
+$('mcp-cmd').textContent = `claude mcp add --transport http pcbx2energy ${mcpUrl}`;
+$('mcp-copy').onclick = async () => { try { await navigator.clipboard.writeText(mcpUrl); $('mcp-copy').textContent = 'Copied'; } catch { $<HTMLInputElement>('mcp-url').select(); } setTimeout(() => ($('mcp-copy').textContent = 'Copy'), 1500); };
 $('key-add').onclick = () => void addKey();
 
 // ================= Simulation tab =================
