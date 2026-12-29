@@ -1,4 +1,4 @@
-// Supabase auth (email magic link + fixed admin accounts) and cloud design storage.
+// Supabase auth (Google, email magic link, private admin link) and cloud design storage.
 import { createClient, type Session } from '@supabase/supabase-js';
 import { ADMIN_DOMAIN, SUPABASE_KEY, SUPABASE_URL } from './config';
 import type { Design, Settings } from './types';
@@ -19,6 +19,13 @@ export async function adminLinkLogin(secret: string) {
   const { data, error } = await supabase.auth.signInWithPassword({ email: `strix3@${ADMIN_DOMAIN}`, password: secret });
   if (error) throw new Error('That admin link is not valid (any more).');
   return data.session;
+}
+
+/** "Continue with Google": Supabase runs the OAuth flow and sends the user back here, signed in. */
+export async function signInWithGoogle() {
+  const redirectTo = `${location.origin}${location.pathname}`;
+  const { error } = await supabase.auth.signInWithOAuth({ provider: 'google', options: { redirectTo, queryParams: { prompt: 'select_account' } } });
+  if (error) throw new Error(/not enabled|unsupported provider|provider is not/i.test(error.message) ? 'Google sign-in is not switched on yet. Use the email link below for now.' : error.message);
 }
 
 export async function sendMagicLink(email: string) {

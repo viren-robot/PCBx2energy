@@ -5,7 +5,7 @@ import { generateDesign, MODELS } from './ai';
 import { PROVIDERS, maskKey, type ProviderId } from './providers';
 import { loadActiveId, loadKeys, saveKeys, type StoredKey } from './keys';
 import { openKeyWizard } from './keywizard';
-import { adminLinkLogin, deleteCloudDesign, displayName, isAdminSession, listCloudDesigns, saveCloudDesign, sendMagicLink, signOut, supabase } from './cloud';
+import { adminLinkLogin, signInWithGoogle, deleteCloudDesign, displayName, isAdminSession, listCloudDesigns, saveCloudDesign, sendMagicLink, signOut, supabase } from './cloud';
 import { runDrc, runLvs, type DrcIssue } from './drc';
 import { bomLines, buildFabPackage, FABS, type OutFile } from './export';
 import { FOOTPRINT_IDS, approxFootprints, customFootprintIds, getFootprint, registerCustomFootprints, resolvePin } from './footprints';
@@ -152,6 +152,12 @@ function updateAiMode() {
 
 // ---------------- auth ----------------
 const authMsg = (t: string, kind: 'err' | 'ok' | '' = '') => { const el = $('a-msg'); el.textContent = t; el.className = `amsg ${kind}`; };
+$('a-google').onclick = async () => {
+  const btn = $<HTMLButtonElement>('a-google');
+  btn.disabled = true;
+  authMsg('Opening Google…');
+  try { await signInWithGoogle(); } catch (err) { authMsg((err as Error).message, 'err'); btn.disabled = false; }
+};
 $<HTMLFormElement>('form-email').addEventListener('submit', async (e) => {
   e.preventDefault();
   const btn = $<HTMLButtonElement>('a-send');
