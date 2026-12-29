@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Generates public/docs, public/privacy and public/support (static pages for the MCP directory listing).
 
-The public support contact is NOT stored in this repository. Pass it when you run the script:
+Support contact: by default the public GitHub Issues page. To show an email address instead, pass it when you
+run the script (it is never stored in this repository):
 
     SUPPORT_EMAIL=you@example.com python3 tools/gen_legal_pages.py
 """
@@ -12,8 +13,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 EMAIL = os.environ.get('SUPPORT_EMAIL', '').strip()
-if not re.fullmatch(r'[^@\s<>"\']+@[^@\s<>"\']+\.[^@\s<>"\']+', EMAIL):
-    sys.exit('Set SUPPORT_EMAIL to the public support address, e.g.  SUPPORT_EMAIL=you@example.com python3 tools/gen_legal_pages.py')
+if EMAIL and not re.fullmatch(r'[^@\s<>"\']+@[^@\s<>"\']+\.[^@\s<>"\']+', EMAIL):
+    sys.exit('SUPPORT_EMAIL does not look like an email address.')
+ISSUES = 'https://github.com/viren-robot/PCBx2energy/issues'
 
 UPDATED = 'Last updated 29 December 2026'
 SITE = 'https://pcbx2energy.vercel.app'
@@ -102,9 +104,11 @@ PRIVACY = f"""
 <p>If this policy changes, the date above changes with it.</p>
 """
 
+CONTACT = (f'<p>Email: <a href="mailto:{EMAIL}">{EMAIL}</a></p>' if EMAIL else '') + f'<p>Report a problem or ask a question: <a href="{ISSUES}">open an issue on GitHub</a> (free GitHub account needed).</p>'
+
 SUPPORT = f"""
 <h1>Support</h1>
-<div class="card"><p>Email: <a href="mailto:{EMAIL}">{EMAIL}</a></p><p class="muted">Please include what you were doing, what you expected, and what happened. Do not send passwords or API keys.</p></div>
+<div class="card">{CONTACT}<p class="muted">Please include what you were doing, what you expected, and what happened. Do not post passwords, API keys or private designs.</p></div>
 
 <h2>Common problems</h2>
 <h3>The connector says it could not register or sign in</h3>

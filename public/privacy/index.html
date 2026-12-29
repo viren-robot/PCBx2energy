@@ -1,0 +1,34 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>PCBx2energy privacy policy</title><meta name="description" content="What PCBx2energy and its MCP server do with your data."><link rel="canonical" href="https://pcbx2energy.vercel.app/privacy/"><style>
+:root{color-scheme:light dark;--bg:#f3f4f9;--panel:#fff;--text:#151922;--muted:#5d6678;--brand:#6a4cf5;--line:#e0e4ee;--code:#eef0f8}
+@media(prefers-color-scheme:dark){:root{--bg:#0a0c10;--panel:#11141b;--text:#e9ecf3;--muted:#9aa3b8;--brand:#9d86ff;--line:#252b38;--code:#1a1f2b}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:16px/1.6 system-ui,-apple-system,Segoe UI,sans-serif}
+main{max-width:780px;margin:0 auto;padding:28px 18px 64px}header{display:flex;gap:14px;align-items:center;flex-wrap:wrap;margin-bottom:8px}
+header a{color:var(--muted);text-decoration:none;font-size:14px}header a:hover{color:var(--brand)}header .logo{font-weight:700;color:var(--text);font-size:18px;margin-right:auto}
+h1{font-size:30px;margin:18px 0 6px}h2{font-size:21px;margin:34px 0 8px}h3{font-size:16px;margin:20px 0 4px}.muted{color:var(--muted);font-size:14px}
+a{color:var(--brand)}code,pre{background:var(--code);border-radius:8px;font:13.5px ui-monospace,Consolas,monospace}code{padding:2px 6px;word-break:break-all}pre{padding:14px;overflow-x:auto}pre code{padding:0;background:none;word-break:normal}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px 18px;margin:12px 0}table{border-collapse:collapse;width:100%;font-size:15px}td,th{border-bottom:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top}th{color:var(--muted);font-weight:600}
+</style></head><body><main><header><span class="logo">PCBx2energy</span><a href="/">App</a><a href="/docs/">Docs</a><a href="/privacy/">Privacy</a><a href="/support/">Support</a></header>
+<h1>Privacy policy</h1>
+<p class="muted">Last updated 29 December 2026. Applies to the PCBx2energy website at pcbx2energy.vercel.app and its MCP server at /api/mcp.</p>
+
+<h2>The MCP server</h2>
+<ul><li><b>Designs are not stored.</b> Circuit designs and other tool inputs you send are processed in memory to produce the result and are not saved by us.</li>
+<li><b>No account is needed.</b> You approve a connection on a consent page. The access and refresh tokens are signed codes that the server does not keep a copy of.</li>
+<li><b>Technical logs.</b> Our hosting provider (Vercel) keeps standard request logs such as time, address and size of requests. We do not add the content of your designs to them on purpose.</li></ul>
+
+<h2>The website</h2>
+<ul><li><b>Sign-in.</b> You sign in with your email address through a link we send you. Sign-in is handled by Supabase, which stores your email address and sign-in records.</li>
+<li><b>Saved designs.</b> If you press save, the design is stored in our Supabase database under your account. Only you can read it. Site administrators can see all saved designs. You can delete your designs in the app.</li>
+<li><b>AI keys.</b> API keys you add are stored only in your own browser. They are sent only to the AI company you chose (Anthropic, OpenAI, Google, Meta, NVIDIA or OpenRouter) to make your design requests. For NVIDIA, requests pass once through this site's relay, which does not store them.</li>
+<li><b>Your prompts and designs.</b> When you use your own AI key, your description and design are sent to that AI company under its own terms and privacy policy.</li>
+<li><b>No ads and no selling of data.</b> We do not sell your data or use it for advertising.</li></ul>
+
+<h2>Services we rely on</h2>
+<p>Vercel (hosting), Supabase (sign-in and saved designs), and the email service used to send sign-in links. Each processes data as needed to provide that service.</p>
+
+<h2>Your choices</h2>
+<p>You can ask us to delete your account and saved designs, or ask any privacy question, through the <a href="/support/">support contact</a>.</p>
+
+<h2>Changes</h2>
+<p>If this policy changes, the date above changes with it.</p>
+</main></body></html>

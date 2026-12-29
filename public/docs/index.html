@@ -1,0 +1,46 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>PCBx2energy MCP documentation</title><meta name="description" content="How to connect PCBx2energy to Claude and other MCP apps, and what each tool does."><link rel="canonical" href="https://pcbx2energy.vercel.app/docs/"><style>
+:root{color-scheme:light dark;--bg:#f3f4f9;--panel:#fff;--text:#151922;--muted:#5d6678;--brand:#6a4cf5;--line:#e0e4ee;--code:#eef0f8}
+@media(prefers-color-scheme:dark){:root{--bg:#0a0c10;--panel:#11141b;--text:#e9ecf3;--muted:#9aa3b8;--brand:#9d86ff;--line:#252b38;--code:#1a1f2b}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:16px/1.6 system-ui,-apple-system,Segoe UI,sans-serif}
+main{max-width:780px;margin:0 auto;padding:28px 18px 64px}header{display:flex;gap:14px;align-items:center;flex-wrap:wrap;margin-bottom:8px}
+header a{color:var(--muted);text-decoration:none;font-size:14px}header a:hover{color:var(--brand)}header .logo{font-weight:700;color:var(--text);font-size:18px;margin-right:auto}
+h1{font-size:30px;margin:18px 0 6px}h2{font-size:21px;margin:34px 0 8px}h3{font-size:16px;margin:20px 0 4px}.muted{color:var(--muted);font-size:14px}
+a{color:var(--brand)}code,pre{background:var(--code);border-radius:8px;font:13.5px ui-monospace,Consolas,monospace}code{padding:2px 6px;word-break:break-all}pre{padding:14px;overflow-x:auto}pre code{padding:0;background:none;word-break:normal}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px 18px;margin:12px 0}table{border-collapse:collapse;width:100%;font-size:15px}td,th{border-bottom:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top}th{color:var(--muted);font-weight:600}
+</style></head><body><main><header><span class="logo">PCBx2energy</span><a href="/">App</a><a href="/docs/">Docs</a><a href="/privacy/">Privacy</a><a href="/support/">Support</a></header>
+<h1>PCBx2energy MCP server</h1>
+<p class="muted">Last updated 29 December 2026</p>
+<p>PCBx2energy is a text-to-PCB tool. This MCP server lets an AI app (Claude, Claude Code, Cursor and others) use its engine: your AI app writes the circuit as JSON, and the server checks it, lays out and routes the board, simulates power and heat, and builds the factory files.</p>
+
+<h2>Connect</h2>
+<div class="card"><h3>Server address</h3><p><code>https://pcbx2energy.vercel.app/api/mcp</code> (Streamable HTTP, OAuth 2.1)</p></div>
+<h3>Claude (claude.ai or the desktop app)</h3>
+<ol><li>Open Settings, then Connectors, then Add custom connector.</li><li>Enter the server address above. Leave the OAuth client ID and secret empty.</li><li>A page opens asking whether to connect the app to PCBx2energy. Click <b>Allow</b>.</li></ol>
+<h3>Claude Code</h3>
+<pre><code>claude mcp add --transport http pcbx2energy https://pcbx2energy.vercel.app/api/mcp</code></pre>
+<p>Then start <code>claude</code>, type <code>/mcp</code>, choose pcbx2energy and approve the connection.</p>
+<h3>Other apps</h3>
+<p>Add a remote MCP server with the address above. The server supports OAuth with dynamic client registration and PKCE.</p>
+
+<h2>Typical workflow</h2>
+<ol><li><code>get_design_format</code> to learn the design JSON format and rules.</li><li>Write the design (parts, footprints, nets).</li><li><code>check_design</code> to find electrical mistakes.</li><li><code>build_pcb</code> to place, route and design-rule-check the board.</li><li>Optionally <code>simulate_power</code>.</li><li><code>export_fab_package</code> to get the files for JLCPCB, PCBWay or OSH Park.</li></ol>
+
+<h2>Tools</h2>
+<table><tr><th>Tool</th><th>What it does</th></tr>
+<tr><td><code>get_design_format</code></td><td>Returns the JSON Schema of a design, the design rules and the footprint catalog.</td></tr>
+<tr><td><code>search_footprints</code></td><td>Searches the built-in library of about 330 footprints by words in the name or description.</td></tr>
+<tr><td><code>get_footprint</code></td><td>Pin functions, pad geometry, body size and aliases of one footprint, and whether its geometry is only nominal.</td></tr>
+<tr><td><code>check_design</code></td><td>Electrical rule check: decoupling capacitors, LED resistors, USB-C resistors, unconnected pins, unknown footprints or pins.</td></tr>
+<tr><td><code>build_pcb</code></td><td>Places and routes the board on 2 to 10 layers (automatic or chosen) and runs design-rule checks. Returns size, layers, tracks, vias, unrouted nets and problems.</td></tr>
+<tr><td><code>simulate_power</code></td><td>DC power and thermal simulation. You give voltage and current limits for nets or pins; it returns node voltages, per-part power, temperature and status, trace heating and the failure cascade.</td></tr>
+<tr><td><code>export_fab_package</code></td><td>Gerber and drill files, BOM CSV, pick-and-place CSV and README for the chosen factory. The BOM, pick-and-place and README come back as text; set <code>include_zip</code> for the full ZIP as a base64 blob.</td></tr></table>
+
+<h2>Custom footprints</h2>
+<p>If the library has no footprint for a part, put your own in the design under <code>customFootprints</code> (pads, pin names, body size). They are used for that design only. <code>get_design_format</code> shows the exact fields.</p>
+
+<h2>Limits and notes</h2>
+<ul><li>Designs up to 160 components and about 600 KB of JSON. Building a large board can take up to a minute.</li><li>Footprints and custom footprints marked as nominal use typical datasheet dimensions. Compare them with the exact part's datasheet before ordering boards.</li><li>Simulation results are estimates, not a substitute for lab testing.</li><li>Access tokens last one hour and refresh automatically.</li></ul>
+
+<h2>Help</h2>
+<p>See <a href="/support/">Support</a>. How your data is handled: <a href="/privacy/">Privacy policy</a>.</p>
+</main></body></html>
