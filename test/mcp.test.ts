@@ -24,6 +24,13 @@ describe('MCP server', () => {
     expect(((await handleRpc({ jsonrpc: '2.0', id: 4, method: 'tools/call', params: { name: 'zzz' } })) as any).error.code).toBe(-32602);
   });
 
+  it('declares read-only annotations and titles on every tool', () => {
+    for (const tool of TOOLS) {
+      expect(tool.title.length).toBeGreaterThan(3);
+      expect(tool.annotations).toEqual({ readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false });
+    }
+  });
+
   it('searches and describes footprints', async () => {
     const r = await call('search_footprints', { query: 'microsd' });
     expect(text(r)).toContain('microSD_Hirose_DM3AT');

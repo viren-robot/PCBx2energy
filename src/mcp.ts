@@ -24,31 +24,43 @@ const designArg = { type: 'object', description: 'A PCBx2energy design JSON. Cal
 export const TOOLS = [
   {
     name: 'get_design_format',
+    title: 'Get design format',
+    annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
     description: 'Returns the JSON Schema of a PCBx2energy design plus the design rules and the footprint catalog. Call this first, then write a design JSON and pass it to the other tools.',
     inputSchema: { type: 'object', properties: { include_catalog: { type: 'boolean', description: 'Include the full footprint catalog text (long). Default true.' } } },
   },
   {
     name: 'search_footprints',
+    title: 'Search footprints',
+    annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
     description: 'Search the built-in footprint library (about 330 parts: passives, ICs, QFN/BGA, connectors, SD/RJ45/HDMI/FPC, relays, battery holders, SMA, ESP32/RP2040 modules...). Returns ids to use in a design.',
     inputSchema: { type: 'object', properties: { query: { type: 'string', description: 'Words to match in the id or description, e.g. "microsd", "usb-c", "qfn-40", "relay". Empty lists the first 60.' }, limit: { type: 'integer', minimum: 1, maximum: 100 } } },
   },
   {
     name: 'get_footprint',
+    title: 'Get footprint details',
+    annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
     description: 'Full details of one footprint: description and pin functions, pad geometry, body size, aliases, whether its geometry is only nominal.',
     inputSchema: { type: 'object', properties: { id: { type: 'string' } }, required: ['id'] },
   },
   {
     name: 'check_design',
+    title: 'Check design (ERC)',
+    annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
     description: 'Electrical rule check (ERC) of a design: missing decoupling caps, LED resistors, USB-C CC resistors, unconnected pins, unknown footprints or pins. Fast. Run it before build_pcb.',
     inputSchema: { type: 'object', properties: { design: designArg }, required: ['design'] },
   },
   {
     name: 'build_pcb',
+    title: 'Build and route PCB',
+    annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
     description: 'Places, routes and design-rule-checks the board (several attempts, grows the board if needed). Returns board size, layer count, track/via counts, unrouted nets and DRC problems. Can take up to a minute for big boards.',
     inputSchema: { type: 'object', properties: { design: designArg, layers: { type: 'integer', enum: [0, 2, 4, 6, 8, 10], description: '0 = automatic (default).' }, runs: { type: 'integer', minimum: 1, maximum: 5, description: 'DRC attempts (default 3).' } }, required: ['design'] },
   },
   {
     name: 'simulate_power',
+    title: 'Simulate power and heat',
+    annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
     description: 'DC power and thermal simulation of the built board: supply a voltage and current limit to a net or pin and get node voltages, per-part power/temperature/status (ok, warm, hot, overstress, failed, burst), trace heating and the failure cascade.',
     inputSchema: {
       type: 'object',
@@ -64,6 +76,8 @@ export const TOOLS = [
   },
   {
     name: 'export_fab_package',
+    title: 'Export factory files',
+    annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
     description: 'Builds the manufacturing files for JLCPCB, PCBWay or OSH Park: Gerber + drill files, BOM CSV, pick-and-place CSV and a README. Returns the BOM, pick-and-place and file list as text; set include_zip to also get the full ZIP as a base64 blob.',
     inputSchema: { type: 'object', properties: { design: designArg, fab: { type: 'string', enum: ['jlcpcb', 'pcbway', 'oshpark'] }, layers: { type: 'integer', enum: [0, 2, 4, 6, 8, 10] }, include_zip: { type: 'boolean' } }, required: ['design', 'fab'] },
   },

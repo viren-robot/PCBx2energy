@@ -28690,6 +28690,13 @@ const designArg = {
 const TOOLS = [
 	{
 		name: "get_design_format",
+		title: "Get design format",
+		annotations: {
+			readOnlyHint: true,
+			destructiveHint: false,
+			idempotentHint: true,
+			openWorldHint: false
+		},
 		description: "Returns the JSON Schema of a PCBx2energy design plus the design rules and the footprint catalog. Call this first, then write a design JSON and pass it to the other tools.",
 		inputSchema: {
 			type: "object",
@@ -28701,6 +28708,13 @@ const TOOLS = [
 	},
 	{
 		name: "search_footprints",
+		title: "Search footprints",
+		annotations: {
+			readOnlyHint: true,
+			destructiveHint: false,
+			idempotentHint: true,
+			openWorldHint: false
+		},
 		description: "Search the built-in footprint library (about 330 parts: passives, ICs, QFN/BGA, connectors, SD/RJ45/HDMI/FPC, relays, battery holders, SMA, ESP32/RP2040 modules...). Returns ids to use in a design.",
 		inputSchema: {
 			type: "object",
@@ -28719,6 +28733,13 @@ const TOOLS = [
 	},
 	{
 		name: "get_footprint",
+		title: "Get footprint details",
+		annotations: {
+			readOnlyHint: true,
+			destructiveHint: false,
+			idempotentHint: true,
+			openWorldHint: false
+		},
 		description: "Full details of one footprint: description and pin functions, pad geometry, body size, aliases, whether its geometry is only nominal.",
 		inputSchema: {
 			type: "object",
@@ -28728,6 +28749,13 @@ const TOOLS = [
 	},
 	{
 		name: "check_design",
+		title: "Check design (ERC)",
+		annotations: {
+			readOnlyHint: true,
+			destructiveHint: false,
+			idempotentHint: true,
+			openWorldHint: false
+		},
 		description: "Electrical rule check (ERC) of a design: missing decoupling caps, LED resistors, USB-C CC resistors, unconnected pins, unknown footprints or pins. Fast. Run it before build_pcb.",
 		inputSchema: {
 			type: "object",
@@ -28737,6 +28765,13 @@ const TOOLS = [
 	},
 	{
 		name: "build_pcb",
+		title: "Build and route PCB",
+		annotations: {
+			readOnlyHint: true,
+			destructiveHint: false,
+			idempotentHint: true,
+			openWorldHint: false
+		},
 		description: "Places, routes and design-rule-checks the board (several attempts, grows the board if needed). Returns board size, layer count, track/via counts, unrouted nets and DRC problems. Can take up to a minute for big boards.",
 		inputSchema: {
 			type: "object",
@@ -28766,6 +28801,13 @@ const TOOLS = [
 	},
 	{
 		name: "simulate_power",
+		title: "Simulate power and heat",
+		annotations: {
+			readOnlyHint: true,
+			destructiveHint: false,
+			idempotentHint: true,
+			openWorldHint: false
+		},
 		description: "DC power and thermal simulation of the built board: supply a voltage and current limit to a net or pin and get node voltages, per-part power/temperature/status (ok, warm, hot, overstress, failed, burst), trace heating and the failure cascade.",
 		inputSchema: {
 			type: "object",
@@ -28809,6 +28851,13 @@ const TOOLS = [
 	},
 	{
 		name: "export_fab_package",
+		title: "Export factory files",
+		annotations: {
+			readOnlyHint: true,
+			destructiveHint: false,
+			idempotentHint: true,
+			openWorldHint: false
+		},
 		description: "Builds the manufacturing files for JLCPCB, PCBWay or OSH Park: Gerber + drill files, BOM CSV, pick-and-place CSV and a README. Returns the BOM, pick-and-place and file list as text; set include_zip to also get the full ZIP as a base64 blob.",
 		inputSchema: {
 			type: "object",
